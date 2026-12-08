@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Website with Backend & Database</title>
+    <style>
+        * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+        body { max-width: 720px; margin: 40px auto; padding: 0 20px; background: #f3f4f6; color: #111827; }
+        h1 { color: #ea580c; margin-bottom: 4px; }
+        p.sub { color: #6b7280; margin-top: 0; margin-bottom: 24px; }
+        form { background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); display: flex; flex-direction: column; gap: 12px; margin-bottom: 28px; }
+        input, select, button { padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; }
+        button { background: #ea580c; color: #fff; font-weight: 600; border: none; cursor: pointer; }
+        button:hover { background: #c2410c; }
+        .item-card { background: #fff; padding: 16px; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+        .badge { background: #ffedd5; color: #c2410c; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 12px; margin-left: 8px; }
+        .btn-del { background: #dc2626; padding: 6px 12px; font-size: 13px; }
+        .btn-del:hover { background: #b91c1c; }
+        .error { color: #dc2626; font-size: 13px; display: none; }
+    </style>
+</head>
+<body>
+    <h1>Dynamic Database Manager</h1>
+    <p class="sub">Submit data to SQLite Database and view persisted records in real time.</p>
+
+    <form id="itemForm">
+        <input type="text" id="title" placeholder="Title (min 3 characters)" required />
+        <input type="text" id="description" placeholder="Description" required />
+        <select id="category">
+            <option value="Task">Task</option>
+            <option value="Note">Note</option>
+            <option value="Project">Project</option>
+        </select>
+        <span id="errorMsg" class="error"></span>
+        <button type="submit">Save to Database</button>
+    </form>
+
+    <h2>Stored Records</h2>
+    <div id="itemsContainer"></div>
+
+    <script>
+        const API_URL = '/api/items';
+        const form = document.getElementById('itemForm');
+        const container = document.getElementById('itemsContainer');
+        const errorMsg = document.getElementById('errorMsg');
+
+        async function loadItems() {
+            try {
+                const res = await fetch(API_URL);
+                const items = await res.json();
+                container.innerHTML = items.length === 0
+                    ? '<p style="color:#6b7280;">No records saved in database yet.</p>'
+                    : '';
+
+                items.forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = 'item-card';
+                    card.innerHTML = `
+                        <div>
+                            <strong>${item.title}</strong><span class="badge">${item.category}</span>
+                            <p style="margin: 6px 0 0; color: #4b5563; font-size: 14px;">${item.description}</p>
+                        </div>
+                        <button class="btn-del" onclick="deleteItem(${item.id})">Delete</button>
+                    `;
+                    container.appendChild(card);
+                });
+            } catch (err) {
+                console.error('Error loading items:', err);
+            }
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            errorMsg.style.display = 'none';
+
+            const payload = {
+                title: document.getElementById('title').value,
+                description: document.getElementById('description').value,
+                category: document.getElementById('category').value
+            };
+
+            try {
+                const res = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+
+                if (!res.ok) {
+                    errorMsg.textContent = data.error || 'Failed to save item';
+                    errorMsg.style.display = 'block';
+                    return;
+                }
+
+                form.reset();
+                loadItems();
+            } catch (err) {
+                errorMsg.textContent = 'Server error while saving data.';
+                errorMsg.style.display = 'block';
+            }
+        });
+
+        async function deleteItem(id) {
+            await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+            loadItems();
+        }
+
+        loadItems();
+    </script>
+</body>
+</html>
